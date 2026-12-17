@@ -22,3 +22,4 @@ Start rclone's servers with `--dir-cache-time 0s` added, or changes on the compu
 If something looks wrong, note the step and keep `.musicsync/sync.log`. It holds the last sync only, and never the password.
 11. During a sync, two arrows in a circle should show in the status bar, and go away at its end.
 12. Press Check for changes during a sync. It should say that a sync is running, and stay on the first page.
+13. Make Music Sync the Shortcut on Home. Beside the list, the two arrows should show large.

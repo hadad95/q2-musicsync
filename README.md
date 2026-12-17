@@ -155,7 +155,7 @@ for p in app:q2-musicsync engine:engine; do
     # the Q2 only runs programs marked nan2008, which Go doesn't do
     printf '\024' | dd of="$f" bs=1 seek=37 conv=notrunc
 done
-cp app/run app/q2app app/bar.png out/.musicsync/
+cp app/run app/q2app app/bar.png app/pane.png out/.musicsync/
 # the licences of everything that is built in
 {
     cat LICENSE "$(go env GOROOT)/LICENSE"

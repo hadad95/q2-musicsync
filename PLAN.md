@@ -89,7 +89,7 @@ SFTP still uses about 8 times the CPU of WebDAV, because it encrypts. On SFTP, `
 5. Remove files that are gone from the source, only if every copy worked, and only those found in step 2. A source that vanishes meanwhile can't empty the card.
 6. The app doesn't touch the Q2's library (decided 17 December 2026). After a sync that changed something, its page suggests Library > Update Library.
 
-While it runs, the app writes `hold=1`, which keeps standby away, and `bar=1`, which shows `bar.png` in the status bar, and clears both at the end. A running app already keeps Smart Wi-Fi on.
+While it runs, the app writes `hold=1`, which keeps standby away, and `bar=1`, which shows `bar.png` in the status bar, and clears both at the end. `pane.png` is the same arrows, large, which Q2 Pod shows on Home when the app is the Shortcut. A running app already keeps Smart Wi-Fi on.
 
 ### Safety checks
 
