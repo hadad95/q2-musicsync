@@ -40,11 +40,11 @@ Any server for these will do. rclone on the computer is only an example, for peo
 rclone serve webdav "/path/to/Music" --addr :8080 --user q2 --pass <password> --read-only --dir-cache-time 0s
 ```
 
-`--dir-cache-time 0s` matters: without it rclone's server remembers each folder's list for 5 minutes, over WebDAV and SFTP, so a sync soon after a change doesn't see it. The guide has to say so, and how to set it in `rclone gui`.
+`--dir-cache-time 0s` matters: without it rclone's server remembers each folder's list for 5 minutes, over WebDAV and SFTP, so a sync soon after a change doesn't see it. The README says so.
 
 `rclone gui` has a **Serves** screen that can start the same server. Its exact steps still have to be tried and written down. The server has to listen on the network, not only on the computer itself, and rclone has to stay running.
 
-The guide recommends a read-only login or share for every method, so the computer also refuses changes.
+The README recommends a read-only login or share for every method, so the computer also refuses changes.
 
 ## Design
 
@@ -76,7 +76,7 @@ Measured with the x86 32-bit build, limited to two cores, copying 1,000 files of
 | Library, not rclone's command line | 2.6 MB smaller program, about 1.5 MB less memory |
 | `aes128-ctr` for SFTP | 5.3 s of CPU against 11.1 s for the default, in the emulated Q2 build |
 
-CPU time to copy 1,000 files of 1 MB: WebDAV 1.2 s, SMB 1.8 s, SFTP about 11 s, SMB with encryption 15 s. So encrypted SMB costs the most, and the guide leaves it off unless it is wanted.
+CPU time to copy 1,000 files of 1 MB: WebDAV 1.2 s, SMB 1.8 s, SFTP about 11 s, SMB with encryption 15 s. Encrypted SMB costs the most, so leave it off unless it is wanted.
 
 SFTP still uses about 8 times the CPU of WebDAV, because it encrypts. On SFTP, `GOGC=50` costs 11.3 s against 9.7 s: less memory for more CPU. On the Q2 it made no clear difference.
 
@@ -89,7 +89,7 @@ SFTP still uses about 8 times the CPU of WebDAV, because it encrypts. On SFTP, `
 5. Remove files that are gone from the source, only if every copy worked, and only those found in step 2. A source that vanishes meanwhile can't empty the card.
 6. The app doesn't touch the Q2's library (decided 17 December 2026). After a sync that changed something, its page suggests Library > Update Library.
 
-While it runs, the app writes `hold=1`, which keeps standby away, and clears it at the end. A running app already keeps Smart Wi-Fi on.
+While it runs, the app writes `hold=1`, which keeps standby away, and `bar=1`, which shows `bar.png` in the status bar, and clears both at the end. A running app already keeps Smart Wi-Fi on.
 
 ### Safety checks
 
@@ -121,9 +121,9 @@ Skipped on both sides: `.DS_Store`, `._*`, `Thumbs.db`, `desktop.ini` and hidden
 | **Cost** | More code: a page for each value, and saving safely | Little code |
 | **Memory** | No real difference | No real difference |
 
-Both end up in a file on the card, so the password is stored there either way. FAT and exFAT can't protect it. The guide says to use a password that is used for nothing else.
+Both end up in a file on the card, so the password is stored there either way. FAT and exFAT can't protect it. The README says to use a password that is used for nothing else.
 
-**Decided: one file, two ways to edit it.** `settings.ini` is the only place settings are stored. Build the file first, since it is enough to use the app. Then add a Settings page on the Q2 that edits the same file and keeps its comments.
+**Decided: the file only, for now.** `settings.ini` is the only place settings are stored, and it is enough to use the app. The Settings page shows what it says. Changing settings on the Q2 comes in a later update (*Later, not now*), and will edit the same file.
 
 ```ini
 ADDRESS =
@@ -166,9 +166,9 @@ All drawn by Pod, so they follow the theme. One word for each thing, everywhere:
 | Sync now | `From 192.168.1.20 by WebDAV`. During a sync `34 of 120 songs`, and before a large removal `Waiting for your answer`. |
 | Check for changes | `Shows what a sync would do` |
 | Last sync | `17 Dec, 16:25: 12 added, 3 removed`, or why it stopped |
-| Settings | `WebDAV, 192.168.1.20` |
+| Settings (read-only) | `WebDAV, 192.168.1.20` |
 
-**Sync now** and **Check for changes** each open a page that follows the work to its end. Leaving it doesn't stop the sync, and pressing Sync now again comes back to it.
+**Sync now** and **Check for changes** each open a page that follows the work to its end. Leaving it doesn't stop the sync, and pressing Sync now again comes back to it. Meanwhile Check for changes only says `A sync is running`, and during a check Sync now says `A check is running`.
 
 | Stage | Rows |
 |---|---|
@@ -187,11 +187,11 @@ A message says what is wrong, then what to do. No codes, no "something went wron
 
 | Cause | Text |
 |---|---|
-| No settings yet | `Not set up yet. Open Settings, or edit .musicsync/settings.ini on the card.` |
+| No settings yet | `Not set up yet. Edit .musicsync/settings.ini on the card.` |
 | A bad line in the file | `settings.ini, line 5: PORT must be a number from 1 to 65535.` |
 | No Wi-Fi | `Wi-Fi is off. Turn it on and try again.` |
 | No answer | `192.168.1.20 doesn't answer. Check that the computer is on and sharing.` |
-| Wrong login | `The user name or password is wrong. Check them in Settings.` |
+| Wrong login | `The user name or password is wrong. Check them in settings.ini.` |
 | Source empty or missing | `The music folder is empty or missing on the computer. Nothing was changed.` |
 | Card full | `The card needs 2.1 GB more free space. Nothing was changed.` |
 | Connection lost | `Connection lost after 34 of 120 songs. Sync again to continue.` |
@@ -249,7 +249,7 @@ The engine is in `engine/`, the app in `app/`, and the settings reader they shar
 - **A long sync on the Q2**, with thousands of songs, has not been run to the end.
 - **FAT32** is tested on a PC only: the Q2's card was exFAT.
 - **SFTP doesn't check which server answers.** The app should remember the server's key at the first connection and warn if it changes.
-- **The computer's address can change.** The guide explains how to reserve it in the router. Names such as `my-pc.local` may not work.
+- **The computer's address can change.** Reserve it in the router. Names such as `my-pc.local` may not work.
 - **Windows sharing** needs an account password; a PIN doesn't work.
 
 ## Phases
@@ -261,19 +261,25 @@ The engine is in `engine/`, the app in `app/`, and the settings reader they shar
 
 *State:* done on 17 December 2026. The user ran the steps in `app/CHECKLIST.md` on the Q2 and they pass.
 
-**3. Settings on the Q2.** The Settings page, editing the same file.
-*Done when:* the app can be set up from nothing without a computer opening the file.
+**3. Release.** The README, the status bar icon, the MIT licence (with the licences of what is built in), then the release. There are no setup guides for each system: the README says which servers will do (decided 17 December 2026).
 
-**4. Guides and release.** Step-by-step setup for SMB on Windows, macOS and Linux, for `rclone gui`, and for SFTP, each followed once on that system. Icons, README and zip.
-*Done when:* someone who hasn't seen the app can set it up from the guide.
+*State:* all but the release is done. No release until the user says so.
 
 ## Later, not now
 
+- **Changing settings on the Q2.** The Settings page edits `settings.ini` and keeps its comments.
+  - Rows: method (picked from a list), address, port, share (SMB only), user, password, folder on the computer, folder on the card.
+  - Each change is checked, then saved at once. A bad one shows why and isn't saved. During a sync, changes count from the next one.
+  - Text boxes open with the current value, except the password's.
+  - A new method keeps the user and password, goes back to its usual port and clears the folder, as SFTP's paths differ.
+  - A new folder on the card leaves the old one as it is.
+  - Pod can't send an empty text, so port, user, password and folder each need a **Clear** choice. It refuses 64 bytes or more; those go in the file.
+  - Done when the app can be set up from nothing without a computer opening the file.
 - **HTTPS for WebDAV**, with `HTTPS = true` under `[webdav]`, and plain HTTP without it. On/off settings are written `true` and `false`. First certificates from public authorities, with their list built into the engine, then `Trust this server?` for ones a server made itself: remembered, with a warning if they change. Never by turning the check off. Its speed on the Q2 has to be measured.
 - **Remembering an SFTP server's key**, with the same question and warning.
 
 ## Decided by the user (17 December 2026)
 
-1. `settings.ini` first, then the Settings page on the Q2.
+1. `settings.ini` only. Changing settings on the Q2 is for a later update.
 2. The names at the top of this plan.
 3. Samba and OpenSSH server are installed in WSL for the tests, reachable only from this PC, and removed afterwards.

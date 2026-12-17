@@ -20,3 +20,5 @@ Start rclone's servers with `--dir-cache-time 0s` added, or changes on the compu
 10. Plug in USB during a sync. The computer should be able to open the card.
 
 If something looks wrong, note the step and keep `.musicsync/sync.log`. It holds the last sync only, and never the password.
+11. During a sync, two arrows in a circle should show in the status bar, and go away at its end.
+12. Press Check for changes during a sync. It should say that a sync is running, and stay on the first page.

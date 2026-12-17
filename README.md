@@ -24,52 +24,30 @@ There is no release yet, so [build it](#build) first. Then:
 
 ## Share your music
 
-Any server that speaks one of these will do: a NAS, a home server, or your own computer. If you can, give the Q2 a login
-that may only read.
+Your music folder has to be on one of these, on your home network:
 
-| | Good for | Encrypted |
-|---|---|---|
-| **WebDAV** | The fastest in our tests. Only `http://`, not `https://`. | No |
-| **SMB** | Windows sharing, macOS File Sharing, Samba, most NAS boxes | If the server asks for it |
-| **SFTP** | Any computer with an SSH server. Needs a password: keys aren't supported. | Yes |
+- **A WebDAV server**, over `http://`. `https://` isn't supported.
+- **An SFTP server** that takes a password. Keys aren't supported.
+- **An SMB share**, such as Windows or Mac file sharing, or a NAS.
 
-Use these on your home network, and don't open them to the internet.
+Any will do. Give the Q2 a login that may only read, if you can, with a password you use for nothing else.
 
-### With rclone
-
-If you have no server yet, [rclone](https://rclone.org/downloads/) can share a folder with one command. Choose a password
-that you use for nothing else, and leave the window open while you sync.
-
-WebDAV, on Linux or macOS:
+If you have none yet, [rclone](https://rclone.org/downloads/) can be a WebDAV or an SFTP server on Windows, macOS and
+Linux, with one command:
 
 ```sh
-rclone serve webdav ~/Music --addr :8080 --user q2 --pass PASSWORD --read-only --dir-cache-time 0s
+rclone serve webdav "MUSIC FOLDER" --addr :8080 --user q2 --pass PASSWORD --read-only --dir-cache-time 0s
+rclone serve sftp "MUSIC FOLDER" --addr :2022 --user q2 --pass PASSWORD --read-only --dir-cache-time 0s
 ```
 
-WebDAV, on Windows:
-
-```powershell
-.\rclone.exe serve webdav "C:\Users\You\Music" --addr :8080 --user q2 --pass PASSWORD --read-only --dir-cache-time 0s
-```
-
-SFTP:
-
-```sh
-rclone serve sftp ~/Music --addr :2022 --user q2 --pass PASSWORD --read-only --dir-cache-time 0s
-```
-
-- Keep `--dir-cache-time 0s`. Without it rclone remembers its list of files for 5 minutes, and a sync misses what you
-  changed meanwhile.
-- If the firewall asks, allow rclone on private networks.
-
-rclone can't serve SMB. Use your system's own file sharing for that. On Windows, sign in with the account's password: a
-PIN doesn't work.
+Keep `--dir-cache-time 0s`. Without it rclone remembers its list of files for 5 minutes, and a sync misses what you
+changed meanwhile.
 
 ## Settings
 
 `.musicsync/settings.ini` has the computer's address, the folder on the card, and one section for the server you use.
 
-WebDAV, matching the rclone command above:
+WebDAV, matching the first rclone command above:
 
 ```ini
 ADDRESS = 192.168.1.20
@@ -92,7 +70,7 @@ PASSWORD = PASSWORD
 FOLDER = Albums
 ```
 
-SFTP, for an SSH server:
+SFTP:
 
 ```ini
 [sftp]
@@ -121,9 +99,9 @@ There can be only one section. If something is wrong, the app names the line.
 | **Sync now** | Compares both sides, then copies and removes. You can leave the page, and press it again to see the progress. |
 | **Check for changes** | Shows what a sync would do, and changes nothing |
 | **Last sync** | When it was, and what it did |
-| **Settings** | What `settings.ini` says |
+| **Settings (read-only)** | What `settings.ini` says |
 
-A sync keeps running while you use the Q2. Connecting USB storage stops it, and the next one carries on.
+While it works, two arrows in a circle show in the status bar. A sync keeps running while you use the Q2. Connecting USB storage stops it, and the next one carries on.
 
 The app doesn't update the Q2's library. After a sync that changed something, do that yourself with **Library → Update
 Library → Scan music now**.
@@ -168,7 +146,16 @@ for p in app:q2-musicsync engine:engine; do
     # the Q2 only runs programs marked nan2008, which Go doesn't do
     printf '\024' | dd of="$f" bs=1 seek=37 conv=notrunc
 done
-cp app/run app/q2app out/.musicsync/
+cp app/run app/q2app app/bar.png out/.musicsync/
+# the licences of everything that is built in
+{
+    cat LICENSE "$(go env GOROOT)/LICENSE"
+    GOOS=linux GOARCH=mipsle go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' ./app ./engine |
+        sort -u | while read -r name dir; do
+            printf '\n===== https://%s\n\n' "$name"
+            find "$dir" -maxdepth 1 \( -name 'LICENSE*' -o -name 'COPYING*' -o -name 'NOTICE*' \) -exec cat {} +
+        done
+} > out/.musicsync/licences.txt
 (cd out && zip -r musicsync.zip .musicsync)
 ```
 
@@ -181,6 +168,10 @@ cp app/run app/q2app out/.musicsync/
 | `settings` | Reads `settings.ini`, for both |
 
 The reasons behind it all, and the measurements, are in [PLAN.md](PLAN.md).
+
+## Licence
+
+MIT: see [LICENSE](LICENSE). The licences of everything built in are in `licences.txt` in the zip.
 
 ## Thanks
 

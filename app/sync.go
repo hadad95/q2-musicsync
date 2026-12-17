@@ -330,7 +330,7 @@ func (a *app) finish(r *run, how string, values []int64) {
 	case "noanswer":
 		text = r.s.Address + " doesn't answer. Check that the computer is on and sharing."
 	case "login":
-		text = "The user name or password is wrong. Check them in Settings."
+		text = "The user name or password is wrong. Check them in settings.ini."
 	case "refused":
 		text = "The computer doesn't let " + r.s.User + " read the music folder." + unchanged
 	case "empty":
@@ -340,7 +340,7 @@ func (a *app) finish(r *run, how string, values []int64) {
 	case "card":
 		text = "The card can't be read." + unchanged
 	case "odd":
-		text = r.s.Address + " answers, but not as expected. Check the method and port in Settings."
+		text = r.s.Address + " answers, but not as expected. Check the method and port in settings.ini."
 	default:
 		text = "The sync ended early, perhaps for lack of memory. Restart the Q2 and sync again."
 		if r.copying {

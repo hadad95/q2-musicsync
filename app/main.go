@@ -110,11 +110,11 @@ func read(path string) string {
 	return strings.TrimSpace(string(data))
 }
 
-// hold asks Q2 Pod to stay out of standby, or lets it.
+// hold asks Q2 Pod to stay out of standby and to show bar.png in the status bar, or neither.
 func (a *app) hold(on bool) {
-	text := "hold=0\n"
+	text := "hold=0\nbar=0\n"
 	if on {
-		text = "hold=1\n"
+		text = "hold=1\nbar=1\n"
 	}
 	_ = write(stateFile, text)
 }
@@ -180,6 +180,14 @@ func (a *app) answer(op, arg string) (message string, rows []row) {
 			a.run.stop()
 		}
 		return "", nil
+	case "busy":
+		switch {
+		case a.run == nil:
+			return "It has just finished. Press again.", nil
+		case a.run.what == "check":
+			return "A check is running", nil
+		}
+		return "A sync is running", nil
 	case "cancel":
 		if a.asking != nil {
 			a.asking, a.news, a.again = nil, [2]string{"Sync cancelled", "Nothing was changed."}, ""
@@ -255,11 +263,19 @@ func (a *app) home(s settings.Settings, bad error) []row {
 	if a.asking != nil {
 		press = "" // the question again, not a new sync
 	}
+	syncRow, checkRow := list("sync", press, "Sync now", sync), list("check", a.next(), "Check for changes", check)
+	if a.run != nil { // one opens the page of what runs, the other only says that it runs
+		if a.run.what == "check" {
+			syncRow = act("busy", syncRow.title, sync)
+		} else {
+			checkRow = act("busy", checkRow.title, check)
+		}
+	}
 	return []row{
-		list("sync", press, "Sync now", sync),
-		list("check", a.next(), "Check for changes", check),
+		syncRow,
+		checkRow,
 		info("Last sync", a.last()),
-		list("settings", "", "Settings", set),
+		list("settings", "", "Settings (read-only)", set),
 	}
 }
 

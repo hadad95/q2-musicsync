@@ -70,6 +70,12 @@ func TestPressWhileRunningShowsIt(t *testing.T) {
 		under := &run{what: what, phase: "Connecting", ended: make(chan bool)}
 		a := &app{dir: dir, card: dir, turn: 7, run: under}
 		_, rows := a.answer("menu", "")
+		for _, r := range rows[:2] { // the running one's row opens its page, the other's only says what runs
+			message, _ := a.answer(r.uri, r.context)
+			if opens := r.kind == "list"; opens != (r.uri == what) || opens == (message == "A "+what+" is running") {
+				t.Errorf("during a %s, %+v says %q", what, r, message)
+			}
+		}
 		for _, r := range rows[:2] { // Sync now and Check for changes, pressed, then asked again as Q2 Pod does
 			for range 3 {
 				a.answer(r.uri, r.context)
