@@ -15,16 +15,17 @@ computer, though it's an easy way to share a folder if you have no server yet.
 
 ## Install
 
-1. Download `musicsync.zip` from the [latest release](https://github.com/hadad95/q2-musicsync/releases/latest) and unzip
-   it to the top of the card. It adds the folder `.musicsync`.
-2. On the Q2, open **Library → Apps → Music Sync** once. It writes `.musicsync/settings.ini`.
+1. On the Q2, install **Music Sync** from **Library → App Store**.
+2. Open **Library → Apps → Music Sync** once. It writes `.musicsync/settings.ini` on the card.
 3. [Share your music folder](#share-your-music), if it isn't shared already.
 4. Connect the Q2 by USB, or put the card in a reader, and [fill in `settings.ini`](#settings).
 
-To update, unzip the new version over the old one. Your settings stay as they are.
+The App Store updates it too, and your settings stay as they are. **Remove** deletes the settings, but not your music.
 
-The other zips in a release, such as `webdav-only-musicsync.zip`, hold a single method each. They are a little smaller and
-use a little less memory. If you're not sure, take `musicsync.zip`, which has all three.
+To install it without the App Store, download `musicsync.zip` from the
+[latest release](https://github.com/hadad95/q2-musicsync/releases/latest) and unzip it to the top of the card. To update,
+unzip the new version over the old one. The other zips there, such as `webdav-only-musicsync.zip`, hold a single method
+each and use a little less memory. If you're not sure, take `musicsync.zip`, which has all three and is the App Store's.
 
 ## Share your music
 
@@ -119,8 +120,8 @@ While it works, two arrows in a circle show in the status bar. A sync keeps runn
 The app doesn't update the Q2's library. After a sync that changed something, do that yourself with **Library → Update
 Library → Scan music now**.
 
-Wi-Fi sets the speed. On our Q2 it was 1 to 3 MB/s, so 10 GB takes one to three hours. For a large library, copy the
-music into the card folder with a card reader first: the first sync then only compares, if the files kept their dates.
+If you have a lot of music, copy it into the card folder by USB or with a card reader first, then use the app to sync
+changes. The first sync then only compares, if the files kept their dates.
 
 ## What keeps your music safe
 
