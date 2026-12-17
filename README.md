@@ -123,8 +123,10 @@ There can be only one section. If something is wrong, the app names the line.
 | **Last sync** | When it was, and what it did |
 | **Settings** | What `settings.ini` says |
 
-A sync keeps running while you use the Q2. Connecting USB storage stops it, and the next one carries on. Once the music
-stops, Q2 Pod updates its library by itself.
+A sync keeps running while you use the Q2. Connecting USB storage stops it, and the next one carries on.
+
+The app doesn't update the Q2's library. After a sync that changed something, do that yourself with **Library → Update
+Library → Scan music now**.
 
 Wi-Fi sets the speed. On our Q2 it was 1 to 3 MB/s, so 10 GB takes one to three hours. For a large library, copy the
 music into the card folder with a card reader first: the first sync then only compares, if the files kept their dates.

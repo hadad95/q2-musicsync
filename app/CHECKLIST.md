@@ -12,7 +12,8 @@ Start rclone's servers with `--dir-cache-time 0s` added, or changes on the compu
    return to the progress. Once the sync has finished, stay on the page for a while: it must not start again.
 4. Press Stop sync halfway, then Sync now. It should carry on, not start over.
 5. While it copies, close the server's window. After a while it should say the connection was lost.
-6. Start the server again and finish the sync. The library should update once the music stops.
+6. Start the server again and finish the sync. During it, go back and press Sync now: the count must carry on. The finished
+   page should suggest updating the library, and nothing should update by itself.
 7. Delete 25 of the 50 songs on the computer, then sync. It should ask first. Try Cancel, then agree.
 8. Rename the folder on the computer, then sync. It should say the folder is empty or missing, and change nothing.
 9. Try a wrong password, then Wi-Fi off.

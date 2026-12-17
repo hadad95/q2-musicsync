@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"musicsync/settings"
 )
 
 // Q2 Pod takes an action called stop as the app closing, and leaves its page.
@@ -44,5 +46,37 @@ func TestAskingAgainStartsNothing(t *testing.T) {
 	_, rows := a.answer("menu", "")
 	if a.answer("sync", rows[0].context); a.run != nil || a.asking == nil {
 		t.Error("going back to the question started a sync")
+	}
+}
+
+// The library is only suggested, and only after a sync that changed something.
+func TestLibraryIsSuggested(t *testing.T) {
+	for _, removed := range []int64{0, 1} {
+		a := &app{dir: t.TempDir()}
+		a.finish(&run{what: "sync", plan: &plan{remove: count{songs: int(removed)}}}, "synced", []int64{0, removed})
+		if rows := a.status(settings.Settings{}); len(rows) != 1+int(removed) || rows[len(rows)-1].kind != "info" {
+			t.Errorf("%d removed: %+v", removed, rows)
+		}
+	}
+}
+
+// Back, then Sync now again, must show the sync under way, not start another beside it.
+func TestPressWhileRunningShowsIt(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(dir+"/settings.ini", []byte("ADDRESS = 192.0.2.1\n[webdav]\nUSER = q2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, what := range []string{"sync", "check"} {
+		under := &run{what: what, phase: "Connecting", ended: make(chan bool)}
+		a := &app{dir: dir, card: dir, turn: 7, run: under}
+		_, rows := a.answer("menu", "")
+		for _, r := range rows[:2] { // Sync now and Check for changes, pressed, then asked again as Q2 Pod does
+			for range 3 {
+				a.answer(r.uri, r.context)
+			}
+			if a.run != under || a.turn != 7 {
+				t.Fatalf("%s pressed during a %s started another", r.uri, what)
+			}
+		}
 	}
 }

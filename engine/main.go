@@ -145,7 +145,7 @@ func main() {
 	close(done)
 	copied := accounting.Stats(ctx).GetTransfers()
 	removed := 0
-	if err == nil && ctx.Err() == nil && remove > 0 {
+	if err == nil && ctx.Err() == nil {
 		removed, err = clean(ctx, dst, p.gone)
 	}
 	report("sync")
@@ -329,7 +329,7 @@ func check(ctx context.Context, dst, src fs.Fs, root string) (p plan, err error)
 		case operations.MissingOnSrc:
 			if o, ok := to.(fs.Object); ok {
 				p.gone = append(p.gone, o)
-				if !strings.HasSuffix(to.Remote(), ".partial") { // left by a sync that was cut off
+				if !leftover(o) {
 					p.remove.add(to.Remote())
 				}
 			}
@@ -341,6 +341,9 @@ func check(ctx context.Context, dst, src fs.Fs, root string) (p plan, err error)
 	p.room += largest
 	return p, err
 }
+
+// leftover is whether a file is an unfinished copy, left by a sync that was cut off. They are removed without being counted.
+func leftover(o fs.Object) bool { return strings.HasSuffix(o.Remote(), ".partial") }
 
 // clean removes files, then the folders that are empty without them.
 func clean(ctx context.Context, dst fs.Fs, gone []fs.Object) (removed int, err error) {
@@ -354,7 +357,9 @@ func clean(ctx context.Context, dst fs.Fs, gone []fs.Object) (removed int, err e
 			err = e
 			continue
 		}
-		removed++
+		if !leftover(o) {
+			removed++
+		}
 		folders[path.Dir(o.Remote())] = true
 	}
 	for dir := range folders {

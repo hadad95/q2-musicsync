@@ -87,7 +87,7 @@ SFTP still uses about 8 times the CPU of WebDAV, because it encrypts. On SFTP, `
 3. Run the safety checks below.
 4. Copy new and changed files. Each is written under a temporary name and renamed when complete, so an interrupted copy never replaces a good song.
 5. Remove files that are gone from the source, only if every copy worked, and only those found in step 2. A source that vanishes meanwhile can't empty the card.
-6. Ask Pod to update the library (`/tmp/q2-musicsync.library`, `scan`), only if something changed. Pod waits until nothing is playing.
+6. The app doesn't touch the Q2's library (decided 17 December 2026). After a sync that changed something, its page suggests Library > Update Library.
 
 While it runs, the app writes `hold=1`, which keeps standby away, and clears it at the end. A running app already keeps Smart Wi-Fi on.
 
@@ -175,7 +175,7 @@ All drawn by Pod, so they follow the theme. One word for each thing, everywhere:
 | Starting | `Connecting`, then `Checking for changes`, and **Stop** |
 | Asking | `Remove 240 songs?` with `They are no longer in your music folder.`, then **Remove and sync** and **Cancel** |
 | Copying | A progress bar `34 of 120 songs`, `1.2 GB left`; **Now copying** with the file's name; **Stop sync** |
-| Finished | `Sync finished`, `12 added, 3 removed.`, and `Library`, `Updates when the music stops` until it has |
+| Finished | `Sync finished`, `12 added, 3 removed.`, and `Update your library` if the sync changed something |
 | Stopped | `Sync stopped` with the reason, and **Sync again** |
 | After a check | `12 songs to add`, `1 song to replace`, `3 songs to remove`, then **Sync now**. With nothing to do, `Your card is up to date`. |
 
@@ -256,7 +256,7 @@ The engine is in `engine/`, the app in `app/`, and the settings reader they shar
 
 **1. Engine on the Q2.** Done on 17 December 2026. The results are under *Measured on a Q2*. The user closed it without the full 2,000-song sync, so the longest run so far is 400 MB.
 
-**2. The app, set up by file.** Launcher, page, `settings.ini`, Sync, Check, Stop, the safety checks, messages and library update.
+**2. The app, set up by file.** Launcher, page, `settings.ini`, Sync, Check, Stop, the safety checks and messages.
 *Done when:* every safety check and message above has been triggered on the Q2.
 
 *State:* done on 17 December 2026. The user ran the steps in `app/CHECKLIST.md` on the Q2 and they pass.
@@ -266,6 +266,11 @@ The engine is in `engine/`, the app in `app/`, and the settings reader they shar
 
 **4. Guides and release.** Step-by-step setup for SMB on Windows, macOS and Linux, for `rclone gui`, and for SFTP, each followed once on that system. Icons, README and zip.
 *Done when:* someone who hasn't seen the app can set it up from the guide.
+
+## Later, not now
+
+- **HTTPS for WebDAV**, with `HTTPS = true` under `[webdav]`, and plain HTTP without it. On/off settings are written `true` and `false`. First certificates from public authorities, with their list built into the engine, then `Trust this server?` for ones a server made itself: remembered, with a warning if they change. Never by turning the check off. Its speed on the Q2 has to be measured.
+- **Remembering an SFTP server's key**, with the same question and warning.
 
 ## Decided by the user (17 December 2026)
 

@@ -21,12 +21,11 @@ import (
 )
 
 const (
-	idle        = 5 * time.Minute
-	wifiWait    = 15 * time.Second // Smart Wi-Fi needs a few seconds to come back
-	pidFile     = "/tmp/q2-musicsync"
-	stateFile   = "/tmp/q2-musicsync.state"
-	socket      = "/tmp/q2-musicsync.browse.sock"
-	libraryFile = "/tmp/q2-musicsync.library" // asks Q2 Pod to update the library; its answer is in .done
+	idle      = 5 * time.Minute
+	wifiWait  = 15 * time.Second // Smart Wi-Fi needs a few seconds to come back
+	pidFile   = "/tmp/q2-musicsync"
+	stateFile = "/tmp/q2-musicsync.state"
+	socket    = "/tmp/q2-musicsync.browse.sock"
 )
 
 type app struct {
@@ -39,8 +38,8 @@ type app struct {
 	found   *plan     // what the last check found, until something else is done
 	news    [2]string // how the last one ended: a title and a message
 	again   string    // what can be done again after it: check, sync or nothing
+	changed bool      // it changed files, so the library is out of date
 	turn    int64     // the last press that started something (press)
-	library string    // the library update asked for, until Q2 Pod has done it
 }
 
 func main() {
@@ -216,12 +215,9 @@ func (a *app) status(s settings.Settings) (rows []row) {
 	case a.news[0] == "": // the app was closed meanwhile
 		return []row{info("Last sync", a.last()), act("dosync", "Sync now", "")}
 	}
-	if a.library != "" && strings.HasPrefix(read(libraryFile+".done"), a.library+" ") {
-		a.library = ""
-	}
 	rows = []row{info(a.news[0], a.news[1])}
-	if a.library != "" {
-		rows = append(rows, info("Library", "Updates when the music stops"))
+	if a.changed {
+		rows = append(rows, info("Update your library", "Library > Update Library shows the changes"))
 	}
 	switch a.again {
 	case "sync":

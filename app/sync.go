@@ -164,9 +164,12 @@ func (r *run) brief() string {
 	return fmt.Sprintf("%d of %d %s", min(r.done, n), n, files)
 }
 
-// start begins a check or a sync. a.mu is held.
+// start begins a check or a sync, unless one is under way: two would write the same files. a.mu is held.
 func (a *app) start(what string, s settings.Settings, allow int) {
-	a.asking, a.found, a.news, a.again, a.library = nil, nil, [2]string{}, "", ""
+	if a.run != nil {
+		return
+	}
+	a.asking, a.found, a.news, a.changed, a.again = nil, nil, [2]string{}, false, ""
 	a.turn++
 	r := &run{what: what, s: s, ended: make(chan bool), phase: "Connecting"}
 	a.run = r
@@ -262,7 +265,7 @@ func (d dropNow) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// finish turns how the engine ended into words, and asks for a library update if the card changed.
+// finish turns how the engine ended into words.
 func (a *app) finish(r *run, how string, values []int64) {
 	value := func(i int) int64 {
 		if i < len(values) {
@@ -344,7 +347,7 @@ func (a *app) finish(r *run, how string, values []int64) {
 			last, changed = "ended early", true
 		}
 	}
-	a.news = [2]string{title, text}
+	a.news, a.changed = [2]string{title, text}, changed
 	if title == "Sync stopped" || title == "Check stopped" {
 		a.again = r.what
 	}
@@ -354,10 +357,6 @@ func (a *app) finish(r *run, how string, values []int64) {
 	}
 	if last != "" {
 		_ = write(a.file("last"), time.Now().Format("2 Jan, 15:04: ")+last)
-	}
-	if changed {
-		a.library = strconv.FormatInt(time.Now().UnixNano()/1e6, 10)
-		_ = write(libraryFile, a.library+"\nscan\n")
 	}
 	a.run, a.used = nil, time.Now()
 	a.hold(false)
