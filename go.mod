@@ -1,4 +1,4 @@
-module q2-musicsync/engine
+module musicsync
 
 go 1.27.5
 

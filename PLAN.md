@@ -37,8 +37,10 @@ In order of priority:
 The rclone command, for people who prefer it:
 
 ```sh
-rclone serve webdav "/path/to/Music" --addr :8080 --user q2 --pass <password> --read-only
+rclone serve webdav "/path/to/Music" --addr :8080 --user q2 --pass <password> --read-only --dir-cache-time 0s
 ```
+
+`--dir-cache-time 0s` matters: without it rclone's server remembers each folder's list for 5 minutes, over WebDAV and SFTP, so a sync soon after a change doesn't see it. The guide has to say so, and how to set it in `rclone gui`.
 
 `rclone gui` has a **Serves** screen that can start the same server. Its exact steps still have to be tried and written down. The server has to listen on the network, not only on the computer itself, and rclone has to stay running.
 
@@ -68,7 +70,7 @@ Measured with the x86 32-bit build, limited to two cores, copying 1,000 files of
 | Choice | Why |
 |---|---|
 | One transfer and one checker at a time | Less buffering |
-| No read-ahead buffer, no multi-part downloads | rclone's defaults are 16 MB per transfer and several streams |
+| No read-ahead buffer (2 MB for SMB), no multi-part downloads | rclone's defaults are 16 MB per transfer and several streams |
 | `GOGC=50`, `GOMAXPROCS=1` | Private memory over WebDAV fell from 7.1 to 4.5 MB for the same CPU time |
 | Compare by size and date, not checksum | A check reads no music |
 | Library, not rclone's command line | 2.6 MB smaller program, about 1.5 MB less memory |
@@ -76,7 +78,7 @@ Measured with the x86 32-bit build, limited to two cores, copying 1,000 files of
 
 CPU time to copy 1,000 files of 1 MB: WebDAV 1.2 s, SMB 1.8 s, SFTP about 11 s, SMB with encryption 15 s. So encrypted SMB costs the most, and the guide leaves it off unless it is wanted.
 
-SFTP still uses about 8 times the CPU of WebDAV, because it encrypts. On SFTP, `GOGC=50` costs 11.3 s against 9.7 s: less memory for more CPU. Phase 1 decides that one on the Q2.
+SFTP still uses about 8 times the CPU of WebDAV, because it encrypts. On SFTP, `GOGC=50` costs 11.3 s against 9.7 s: less memory for more CPU. On the Q2 it made no clear difference.
 
 ## How a sync works
 
@@ -84,7 +86,7 @@ SFTP still uses about 8 times the CPU of WebDAV, because it encrypts. On SFTP, `
 2. Connect, list both sides, and work out what to add, replace and remove. Nothing is changed yet.
 3. Run the safety checks below.
 4. Copy new and changed files. Each is written under a temporary name and renamed when complete, so an interrupted copy never replaces a good song.
-5. Remove files that are gone from the source, only if every copy worked.
+5. Remove files that are gone from the source, only if every copy worked, and only those found in step 2. A source that vanishes meanwhile can't empty the card.
 6. Ask Pod to update the library (`/tmp/q2-musicsync.library`, `scan`), only if something changed. Pod waits until nothing is playing.
 
 While it runs, the app writes `hold=1`, which keeps standby away, and clears it at the end. A running app already keeps Smart Wi-Fi on.
@@ -97,7 +99,7 @@ While it runs, the app writes `hold=1`, which keeps standby away, and clears it 
 | More than 20 files **and** more than 10% of the synced files would be removed | Asks first |
 | The card folder already holds files on the first sync | Asks first |
 | Not enough free space on the card | Stops before copying and says how much is needed |
-| The connection drops | Stops. Removes nothing. The next sync carries on from there, starting the unfinished song again. |
+| The connection drops | Once nothing arrives for 5 s, the app tries the server's port for up to 10 s, then stops. If the port answers but nothing arrives for a minute, it stops too. Removes nothing. The next sync carries on from there, starting the unfinished song again. |
 
 The first check matters. When the source folder is missing, rclone's server reports it as empty, and in tests rclone then started deleting from the card. Its own limit, `--max-delete 20`, still deleted 20 files before stopping.
 
@@ -125,21 +127,38 @@ Both end up in a file on the card, so the password is stored there either way. F
 
 ```ini
 ; Music Sync settings
-; method: smb, webdav or sftp
-method   = webdav
-address  = 192.168.1.20
-; leave port empty for the usual one: smb 445, webdav 8080, sftp 22
-port     =
+
+; the computer's address on your Wi-Fi, such as 192.168.1.20
+address     =
+; the folder on the card that becomes a copy of your music folder
+card_folder = Music Sync
+
+; How the computer shares the music: one section, [webdav], [smb] or [sftp].
+; folder is a folder inside what it shares. Leave it empty for all of it.
+; Anyone with the card can read the password, so use one that is used for nothing else.
+
+[webdav]
+port     = 8080
 user     = q2
 password =
-; the music folder as the computer shares it
-; smb needs it: Share/Folder. Leave it empty for rclone.
 folder   =
-; the folder on the card that is kept the same as the source
-card_folder = Music Sync
+
+; For SMB, remove the section above, and the ; from these lines:
+;[smb]
+;share    =
+;user     =
+;password =
+;folder   =
+
+; For SFTP, remove the section above, and the ; from these lines:
+;[sftp]
+;port     = 22
+;user     = q2
+;password =
+;folder   =
 ```
 
-A first run writes this file if it isn't there. Windows line endings and a byte order mark are accepted, as Notepad may add them.
+The section says which method is used, and there can be only one. A second is an error that names its line. A first run writes this file if it isn't there. Windows line endings and a byte order mark are accepted, as Notepad may add them.
 
 ## Screens
 
@@ -173,7 +192,7 @@ A message says what is wrong, then what to do. No codes, no "something went wron
 | Cause | Text |
 |---|---|
 | No settings yet | `Not set up yet. Open Settings, or edit .musicsync/settings.ini on the card.` |
-| A bad line in the file | `settings.ini, line 5: the port must be a number.` |
+| A bad line in the file | `settings.ini, line 13: the port must be a number from 1 to 65535.` |
 | No Wi-Fi | `Wi-Fi is off. Turn it on and try again.` |
 | No answer | `192.168.1.20 doesn't answer. Check that the computer is on and sharing.` |
 | Wrong login | `The user name or password is wrong. Check them in Settings.` |
@@ -197,9 +216,27 @@ Found on a FAT32 image, and handled in the engine:
 
 The cost of the first one: a song changed within an hour of the old version's date, with exactly the same size, is not noticed.
 
-## Test results so far
+## Measured on a Q2
 
-All on a PC, none on a Q2:
+17 December 2026, on an exFAT card, with the servers on Windows:
+
+| | Result |
+|---|---|
+| Card alone | writes 10.6 MB/s |
+| Wi-Fi alone | 2.4 MB/s, between 1.9 and 3.3 within one run. This is what limits a sync. |
+| WebDAV | 1.7 and 3.2 MB/s in two runs |
+| SFTP | 1.8 MB/s, and 2.2 with `GOGC=100` |
+| SMB | 1.1 and 1.9 MB/s in two runs, and 2.2 with a 2 MB read-ahead |
+| Memory | at least 75 MB stayed available, with music playing too. The engine's peak was 23 MB. |
+| Processor | 12 to 37% busy |
+| Music | no stutter over SMB and SFTP |
+| Names | Japanese, Korean, Arabic, Russian, Greek, Thai, accents and emoji are kept |
+| Dates | the same after a restart: nothing is copied again |
+
+So `GOGC` stays 50 everywhere, as Wi-Fi sets the speed. SMB alone gets a 2 MB read-ahead: it waits for the computer after each piece. It costs about 3 MB, and its gain is within what Wi-Fi varies by.
+
+## Test results on a PC
+
 
 - 2,000 files synced exactly. 20,000 small files over SFTP peaked at 23 MB.
 - Adding, changing, deleting and renaming gave an exact copy. Files outside the sync folder were untouched.
@@ -210,25 +247,24 @@ All on a PC, none on a Q2:
 - The MIPS build synced correctly in an emulator over SMB, WebDAV and SFTP.
 - The engine stopped without changing the card when the source was missing or empty, the login was wrong, the server was off, the card was too full, or 50 of 202 files would have been removed.
 
-The engine is in `engine/` and its Q2 build in `engine/out/engine`. `rclone-test/` holds the earlier trials.
+The engine is in `engine/`, the app in `app/`, and the settings reader they share in `settings/`. The builds, in `out/`, and the earlier trials, in `rclone-test/`, are not in the repo.
 
 ## Risks to settle
 
-- **Free memory on a real Q2** is not known yet.
-- **SFTP speed** on the Q2's processor.
-- **exFAT** is not tested: this PC's kernel has no support for it.
-- **Dates and non-Latin names on the Q2's own mount.** Pod mounts the card with no name options, so names such as `日本語.flac` depend on the Q2's kernel.
+- **A long sync on the Q2**, with thousands of songs, has not been run to the end.
+- **FAT32** is tested on a PC only: the Q2's card was exFAT.
 - **SFTP doesn't check which server answers.** The app should remember the server's key at the first connection and warn if it changes.
 - **The computer's address can change.** The guide explains how to reserve it in the router. Names such as `my-pc.local` may not work.
 - **Windows sharing** needs an account password; a PIN doesn't work.
 
 ## Phases
 
-**1. Engine on the Q2.** Run the engine from a bare test app that saves its results to the card. Measure free memory, peak memory, speed and CPU for WebDAV and SFTP, with and without music playing, on the real card. Check dates after a restart, and non-Latin names. SMB and an ordinary SSH server are already tested on the PC.
-*Done when:* 2,000 tracks sync without playback stuttering, and the settings table is confirmed or corrected.
+**1. Engine on the Q2.** Done on 17 December 2026. The results are under *Measured on a Q2*. The user closed it without the full 2,000-song sync, so the longest run so far is 400 MB.
 
 **2. The app, set up by file.** Launcher, page, `settings.ini`, Sync, Check, Stop, the safety checks, messages and library update.
 *Done when:* every safety check and message above has been triggered on the Q2.
+
+*State:* done on 17 December 2026. The user ran the steps in `app/CHECKLIST.md` on the Q2 and they pass.
 
 **3. Settings on the Q2.** The Settings page, editing the same file.
 *Done when:* the app can be set up from nothing without a computer opening the file.

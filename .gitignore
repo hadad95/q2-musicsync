@@ -1,5 +1,9 @@
 # Built programs
 /engine/out/
+/app/out/
 
 # Earlier rclone trials: downloads and binaries
 /rclone-test/
+
+# Generated test songs, 2.4 GB
+/test-music/
