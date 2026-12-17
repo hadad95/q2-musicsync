@@ -32,11 +32,18 @@ Your music folder has to be on one of these, on your home network:
 
 Any will do. Give the Q2 a login that may only read, if you can, with a password you use for nothing else.
 
-If you have none yet, [rclone](https://rclone.org/downloads/) can be a WebDAV or an SFTP server on Windows, macOS and
-Linux, with one command:
+If you have none yet, [rclone](https://rclone.org/downloads/) can be the server, on Windows, macOS and Linux. **Run only
+one of these two commands.** If you're not sure which, take WebDAV.
+
+**WebDAV**, the fastest in our tests:
 
 ```sh
 rclone serve webdav "MUSIC FOLDER" --addr :8080 --user q2 --pass PASSWORD --read-only --dir-cache-time 0s
+```
+
+**Or SFTP**, which is encrypted:
+
+```sh
 rclone serve sftp "MUSIC FOLDER" --addr :2022 --user q2 --pass PASSWORD --read-only --dir-cache-time 0s
 ```
 
@@ -47,7 +54,7 @@ changed meanwhile.
 
 `.musicsync/settings.ini` has the computer's address, the folder on the card, and one section for the server you use.
 
-WebDAV, matching the first rclone command above:
+WebDAV, matching the rclone command above:
 
 ```ini
 ADDRESS = 192.168.1.20
@@ -70,15 +77,17 @@ PASSWORD = PASSWORD
 FOLDER = Albums
 ```
 
-SFTP:
+SFTP, matching the rclone command above:
 
 ```ini
 [sftp]
-PORT = 22
-USER = me
+PORT = 2022
+USER = q2
 PASSWORD = PASSWORD
-FOLDER = /home/me/Music
+FOLDER =
 ```
+
+Other SFTP servers usually use port 22, and may need the full path in `FOLDER`, such as `/home/me/Music`.
 
 | Setting | |
 |---|---|
