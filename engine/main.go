@@ -33,9 +33,6 @@ import (
 	"time"
 
 	_ "github.com/rclone/rclone/backend/local"
-	_ "github.com/rclone/rclone/backend/sftp"
-	_ "github.com/rclone/rclone/backend/smb"
-	_ "github.com/rclone/rclone/backend/webdav"
 	"github.com/rclone/rclone/fs"
 	"github.com/rclone/rclone/fs/accounting"
 	"github.com/rclone/rclone/fs/filter"
@@ -91,6 +88,9 @@ func main() {
 	s, err := settings.Read(flag.Arg(0))
 	if err != nil {
 		end(err, "settings")
+	}
+	if _, err := fs.Find(s.Method); err != nil {
+		end(err, "unsupported")
 	}
 	ctx, cancel := signal.NotifyContext(configure(s), syscall.SIGTERM, syscall.SIGINT)
 	defer cancel()

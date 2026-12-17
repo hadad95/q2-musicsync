@@ -144,7 +144,13 @@ holds your password. It can hold your server's address and the names of songs, s
 
 ## Build
 
-Needs [Go](https://go.dev/dl/) 1.27.5 or later, and `zip`. On Linux, or in WSL:
+Needs [Go](https://go.dev/dl/) 1.27.5 or later, and `zip`.
+
+The normal build includes all three methods. If you only use one, you can save memory and card space by adding
+`-tags=musicsync_webdav`, `-tags=musicsync_smb` or `-tags=musicsync_sftp` to both `go build` and `go list` below.
+To switch to another method later, install a build that includes it.
+
+On Linux, or in WSL:
 
 ```sh
 mkdir -p out/.musicsync

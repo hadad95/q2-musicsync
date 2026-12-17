@@ -331,6 +331,8 @@ func (a *app) finish(r *run, how string, values []int64) {
 		text = r.s.Address + " doesn't answer. Check that the computer is on and sharing."
 	case "login":
 		text = "The user name or password is wrong. Check them in settings.ini."
+	case "unsupported":
+		text = "This build doesn't include " + shown[r.s.Method] + ". Install the full Music Sync app."
 	case "refused":
 		text = "The computer doesn't let " + r.s.User + " read the music folder." + unchanged
 	case "empty":
