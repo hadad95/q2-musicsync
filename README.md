@@ -15,12 +15,16 @@ computer, though it's an easy way to share a folder if you have no server yet.
 
 ## Install
 
-There is no release yet, so [build it](#build) first. Then:
-
-1. Unzip `musicsync.zip` to the top of the card. It adds the folder `.musicsync`.
+1. Download `musicsync.zip` from the [latest release](https://github.com/hadad95/q2-musicsync/releases/latest) and unzip
+   it to the top of the card. It adds the folder `.musicsync`.
 2. On the Q2, open **Library → Apps → Music Sync** once. It writes `.musicsync/settings.ini`.
 3. [Share your music folder](#share-your-music), if it isn't shared already.
 4. Connect the Q2 by USB, or put the card in a reader, and [fill in `settings.ini`](#settings).
+
+To update, unzip the new version over the old one. Your settings stay as they are.
+
+The other zips in a release, such as `webdav-only-musicsync.zip`, hold a single method each. They are a little smaller and
+use a little less memory. If you're not sure, take `musicsync.zip`, which has all three.
 
 ## Share your music
 

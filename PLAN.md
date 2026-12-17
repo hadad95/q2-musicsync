@@ -263,7 +263,7 @@ The engine is in `engine/`, the app in `app/`, and the settings reader they shar
 
 **3. Release.** The README, the status bar icon, the MIT licence (with the licences of what is built in), then the release. There are no setup guides for each system: the README says which servers will do (decided 17 December 2026).
 
-*State:* all but the release is done. No release until the user says so.
+*State:* v1.0.0, 17 December 2026. `musicsync.zip` has all three methods, and there is one zip for each method alone. Q2 Pod's App Store installs a release's first zip by name, so the full one has to sort first. Still to compare on a Q2: SFTP with 4 requests at a time and SMB's 1 MB buffer, which were only measured on a PC.
 
 ## Later, not now
 
