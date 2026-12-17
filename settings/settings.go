@@ -19,36 +19,32 @@ type Settings struct {
 var ErrNotSetUp = errors.New("Not set up yet. Edit .musicsync/settings.ini on the card.")
 
 // Template is the file a first run writes.
-const Template = `; Music Sync settings
-
-; the computer's address on your Wi-Fi, such as 192.168.1.20
-address     =
-; the folder on the card that becomes a copy of your music folder
-card_folder = Music Sync
-
-; How the computer shares the music: one section, [webdav], [smb] or [sftp].
-; folder is a folder inside what it shares. Leave it empty for all of it.
-; Anyone with the card can read the password, so use one that is used for nothing else.
+const Template = `ADDRESS =
+CARD_FOLDER = Music Sync
 
 [webdav]
-port     = 8080
-user     = q2
-password =
-folder   =
+PORT = 8080
+USER = q2
+PASSWORD =
+FOLDER =
 
-; For SMB, remove the section above, and the ; from these lines:
-;[smb]
-;share    =
-;user     =
-;password =
-;folder   =
-
-; For SFTP, remove the section above, and the ; from these lines:
-;[sftp]
-;port     = 22
-;user     = q2
-;password =
-;folder   =
+; ADDRESS is the computer's, such as 192.168.1.20
+; FOLDER is a folder inside what it shares. Leave it empty for all of it.
+; Anyone with the card can read PASSWORD, so use one that is used for nothing else.
+;
+; To use SMB or SFTP, replace the [webdav] section with one of these:
+;
+; [smb]
+; SHARE =
+; USER =
+; PASSWORD =
+; FOLDER =
+;
+; [sftp]
+; PORT = 22
+; USER = q2
+; PASSWORD =
+; FOLDER =
 `
 
 var usualPort = map[string]string{"smb": "445", "webdav": "8080", "sftp": "22"}
@@ -96,15 +92,15 @@ func Read(file string) (Settings, error) {
 		}
 		if _, known := all[section][key]; !known {
 			if section == "" {
-				return bad(key + " doesn't belong above the sections.")
+				return bad(strings.ToUpper(key) + " doesn't belong above the sections.")
 			}
-			return bad(key + " doesn't belong under [" + section + "].")
+			return bad(strings.ToUpper(key) + " doesn't belong under [" + section + "].")
 		}
 		switch n, err := strconv.Atoi(value); {
 		case key == "port" && value != "" && (err != nil || n < 1 || n > 65535):
-			return bad("the port must be a number from 1 to 65535.")
+			return bad("PORT must be a number from 1 to 65535.")
 		case key == "card_folder" && (value == "" || path.Clean("/"+value) != "/"+value || value[0] == '.'):
-			return bad("the card folder must be a folder name, such as Music Sync.")
+			return bad("CARD_FOLDER must be a folder name, such as Music Sync.")
 		}
 		all[section][key] = value
 	}
@@ -125,7 +121,7 @@ func Read(file string) (Settings, error) {
 	if s.Method == "smb" {
 		share := strings.Trim(used["share"], `/\`)
 		if share == "" {
-			return s, fmt.Errorf("settings.ini: the share is missing under [smb].")
+			return s, fmt.Errorf("settings.ini: SHARE is missing under [smb].")
 		}
 		s.Folder = strings.TrimSuffix(share+"/"+strings.Trim(strings.ReplaceAll(s.Folder, `\`, "/"), "/"), "/")
 	}

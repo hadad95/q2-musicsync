@@ -31,10 +31,10 @@ In order of priority:
 | Shown as | On the computer | Encrypted | State |
 |---|---|---|---|
 | **Network share (SMB)** | Share the music folder with the system's own file sharing. Nothing to install. | If the computer asks for it (SMB3) | Tested with Samba. Not tested with Windows or macOS. |
-| **rclone (WebDAV)** | Install rclone and serve the folder, from `rclone gui` or a command. | No | Tested with the command. The GUI is not tried yet. |
+| **WebDAV** | Any WebDAV server over plain HTTP. For example, install rclone and serve the folder, from `rclone gui` or a command. | No | Tested with rclone's command and with another server. The GUI is not tried yet. |
 | **SFTP** | An SSH server or NAS, or rclone serving SFTP. | Yes | Tested with rclone and with OpenSSH |
 
-The rclone command, for people who prefer it:
+Any server for these will do. rclone on the computer is only an example, for people without a server:
 
 ```sh
 rclone serve webdav "/path/to/Music" --addr :8080 --user q2 --pass <password> --read-only --dir-cache-time 0s
@@ -126,64 +126,60 @@ Both end up in a file on the card, so the password is stored there either way. F
 **Decided: one file, two ways to edit it.** `settings.ini` is the only place settings are stored. Build the file first, since it is enough to use the app. Then add a Settings page on the Q2 that edits the same file and keeps its comments.
 
 ```ini
-; Music Sync settings
-
-; the computer's address on your Wi-Fi, such as 192.168.1.20
-address     =
-; the folder on the card that becomes a copy of your music folder
-card_folder = Music Sync
-
-; How the computer shares the music: one section, [webdav], [smb] or [sftp].
-; folder is a folder inside what it shares. Leave it empty for all of it.
-; Anyone with the card can read the password, so use one that is used for nothing else.
+ADDRESS =
+CARD_FOLDER = Music Sync
 
 [webdav]
-port     = 8080
-user     = q2
-password =
-folder   =
+PORT = 8080
+USER = q2
+PASSWORD =
+FOLDER =
 
-; For SMB, remove the section above, and the ; from these lines:
-;[smb]
-;share    =
-;user     =
-;password =
-;folder   =
-
-; For SFTP, remove the section above, and the ; from these lines:
-;[sftp]
-;port     = 22
-;user     = q2
-;password =
-;folder   =
+; ADDRESS is the computer's, such as 192.168.1.20
+; FOLDER is a folder inside what it shares. Leave it empty for all of it.
+; Anyone with the card can read PASSWORD, so use one that is used for nothing else.
+;
+; To use SMB or SFTP, replace the [webdav] section with one of these:
+;
+; [smb]
+; SHARE =
+; USER =
+; PASSWORD =
+; FOLDER =
+;
+; [sftp]
+; PORT = 22
+; USER = q2
+; PASSWORD =
+; FOLDER =
 ```
 
-The section says which method is used, and there can be only one. A second is an error that names its line. A first run writes this file if it isn't there. Windows line endings and a byte order mark are accepted, as Notepad may add them.
+The section says which method is used, and there can be only one. A second is an error that names its line. Keys are written in capitals, but any case is read. A first run writes this file if it isn't there. Windows line endings and a byte order mark are accepted, as Notepad may add them.
 
 ## Screens
 
 All drawn by Pod, so they follow the theme. One word for each thing, everywhere: **Sync**, **Check**, **songs to add**, **songs to remove**. The app counts audio files as songs and everything else as other files.
 
-**Music Sync**
+**Music Sync**, the first page. Its rows never change places, only their second lines do.
 | Row | Second line |
 |---|---|
-| Sync now | `From 192.168.1.20 by WebDAV` |
+| Sync now | `From 192.168.1.20 by WebDAV`. During a sync `34 of 120 songs`, and before a large removal `Waiting for your answer`. |
 | Check for changes | `Shows what a sync would do` |
-| Last sync | `17 Dec, 16:25: 12 added, 3 removed` |
+| Last sync | `17 Dec, 16:25: 12 added, 3 removed`, or why it stopped |
 | Settings | `WebDAV, 192.168.1.20` |
 
-**While syncing** (asked again every 2 s)
-| Row | Second line |
+**Sync now** and **Check for changes** each open a page that follows the work to its end. Leaving it doesn't stop the sync, and pressing Sync now again comes back to it.
+
+| Stage | Rows |
 |---|---|
-| Progress bar: `34 of 120 songs` | `1.2 GB left` |
-| Now copying | the song's file name |
-| Stop sync | `Songs already copied are kept` |
+| Starting | `Connecting`, then `Checking for changes`, and **Stop** |
+| Asking | `Remove 240 songs?` with `They are no longer in your music folder.`, then **Remove and sync** and **Cancel** |
+| Copying | A progress bar `34 of 120 songs`, `1.2 GB left`; **Now copying** with the file's name; **Stop sync** |
+| Finished | `Sync finished`, `12 added, 3 removed.`, and `Library`, `Updates when the music stops` until it has |
+| Stopped | `Sync stopped` with the reason, and **Sync again** |
+| After a check | `12 songs to add`, `1 song to replace`, `3 songs to remove`, then **Sync now**. With nothing to do, `Your card is up to date`. |
 
-Leaving the page doesn't stop the sync.
-
-**After Check for changes:** `12 songs to add (340 MB)`, `1 song to replace`, `3 songs to remove`, then **Sync now**. With nothing to do: `Your card is up to date`.
-
-**Asking before a large removal:** title `Remove 240 songs?`, line `They are no longer in your music folder.`, rows `Remove and sync` and `Cancel`.
+Q2 Pod asks for an open page again every 2 s. So that only a press starts a sync, the rows carry a number that is used once. An action may not be called `stop`: Pod takes that as the app closing.
 
 ### Messages
 
@@ -192,14 +188,13 @@ A message says what is wrong, then what to do. No codes, no "something went wron
 | Cause | Text |
 |---|---|
 | No settings yet | `Not set up yet. Open Settings, or edit .musicsync/settings.ini on the card.` |
-| A bad line in the file | `settings.ini, line 13: the port must be a number from 1 to 65535.` |
+| A bad line in the file | `settings.ini, line 5: PORT must be a number from 1 to 65535.` |
 | No Wi-Fi | `Wi-Fi is off. Turn it on and try again.` |
 | No answer | `192.168.1.20 doesn't answer. Check that the computer is on and sharing.` |
 | Wrong login | `The user name or password is wrong. Check them in Settings.` |
 | Source empty or missing | `The music folder is empty or missing on the computer. Nothing was changed.` |
 | Card full | `The card needs 2.1 GB more free space. Nothing was changed.` |
 | Connection lost | `Connection lost after 34 of 120 songs. Sync again to continue.` |
-| Finished, library waiting for the music to stop | `Sync finished. The library updates when the music stops.` |
 
 Details for bug reports go in `.musicsync/sync.log`, which is replaced at each sync. It never holds the password.
 

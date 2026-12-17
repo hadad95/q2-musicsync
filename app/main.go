@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -37,6 +38,8 @@ type app struct {
 	asking  *plan     // a sync that waits for a yes
 	found   *plan     // what the last check found, until something else is done
 	news    [2]string // how the last one ended: a title and a message
+	again   string    // what can be done again after it: check, sync or nothing
+	turn    int64     // the last press that started something (press)
 	library string    // the library update asked for, until Q2 Pod has done it
 }
 
@@ -45,7 +48,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "use: q2-musicsync APPFOLDER")
 		os.Exit(2)
 	}
-	a := &app{dir: os.Args[1], card: filepath.Dir(os.Args[1]), used: time.Now()}
+	a := &app{dir: os.Args[1], card: filepath.Dir(os.Args[1]), used: time.Now(), turn: time.Now().UnixMilli()}
 	if _, err := os.Stat(a.file("settings.ini")); os.IsNotExist(err) {
 		_ = write(a.file("settings.ini"), settings.Template)
 	}
@@ -128,20 +131,33 @@ func online() bool {
 	return false
 }
 
-func info(title, sub string) row     { return row{"info", "", title, sub, "", ""} }
-func act(op, title, sub string) row  { return row{"action", op, title, sub, "", ""} }
-func list(op, title, sub string) row { return row{"list", op, title, sub, "", ""} }
+func info(title, sub string) row    { return row{"info", "", title, sub, "", ""} }
+func act(op, title, sub string) row { return row{"action", op, title, sub, "", ""} }
+func list(op, turn, title, sub string) row {
+	return row{"list", op, title, sub, turn, ""}
+}
 
 var shown = map[string]string{"smb": "SMB", "webdav": "WebDAV", "sftp": "SFTP"}
 
-// answer gives a page's rows, or does what a row asks and says so.
-func (a *app) answer(op, _ string) (message string, rows []row) {
+// answer gives a page's rows, or does what a row asks.
+//
+// Sync now and Check for changes open a page, which Q2 Pod asks for again every 2 s and on the way back to it. So
+// that only a press starts something, their rows carry a number: one above turn starts, any other only shows.
+func (a *app) answer(op, arg string) (message string, rows []row) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.used = time.Now()
 	s, bad := settings.Read(a.file("settings.ini"))
 	switch op {
-	case "check", "sync", "agree":
+	case "sync", "check":
+		if bad != nil && a.run == nil {
+			return "refresh", []row{info("Check the settings", bad.Error())}
+		}
+		if arg == a.next() {
+			a.start(op, s, -1)
+		}
+		return "refresh", a.status(s)
+	case "dosync", "docheck", "agree": // rows on that page, which stays open
 		switch {
 		case a.run != nil:
 			return "Already running", nil
@@ -152,59 +168,103 @@ func (a *app) answer(op, _ string) (message string, rows []row) {
 		}
 		allow := -1
 		if op == "agree" {
-			allow, op = a.asking.remove.all(), "sync"
+			allow = a.asking.remove.all()
 		}
-		a.start(op, s, allow)
-		return map[string]string{"check": "Checking", "sync": "Starting"}[op], nil
+		what := "sync"
+		if op == "docheck" {
+			what = "check"
+		}
+		a.start(what, s, allow)
+		return "", nil
 	case "halt": // "stop" means to Q2 Pod that the app is closing, and it would leave the page
 		if a.run != nil {
 			a.run.stop()
 		}
-		return "Stopping", nil
+		return "", nil
 	case "cancel":
-		a.asking, a.news = nil, [2]string{"Sync cancelled", "Nothing was changed."}
-		return "Cancelled", nil
+		if a.asking != nil {
+			a.asking, a.news, a.again = nil, [2]string{"Sync cancelled", "Nothing was changed."}, ""
+		}
+		return "", nil
 	case "settings":
 		return "", settingsPage(s, bad)
-	}
-	switch {
-	case a.run != nil:
-		return "refresh", a.run.rows()
-	case a.asking != nil:
-		return "refresh", a.asking.question(s.CardFolder)
 	}
 	return "refresh", a.home(s, bad)
 }
 
-func (a *app) home(s settings.Settings, bad error) (rows []row) {
+// next is the number of a press that starts something. While a check or a sync runs there is none: a press shows it.
+func (a *app) next() string {
+	if a.run != nil {
+		return ""
+	}
+	return strconv.FormatInt(a.turn+1, 10)
+}
+
+// status is the page of a check or a sync, from connecting to how it ended.
+func (a *app) status(s settings.Settings) (rows []row) {
+	switch {
+	case a.run != nil:
+		return a.run.rows()
+	case a.asking != nil:
+		return a.asking.question(s.CardFolder)
+	case a.found != nil:
+		rows = a.found.changes()
+		if a.found.any() {
+			rows = append(rows, act("dosync", "Sync now", "From "+s.Address+" by "+shown[s.Method]))
+		}
+		return rows
+	case a.news[0] == "": // the app was closed meanwhile
+		return []row{info("Last sync", a.last()), act("dosync", "Sync now", "")}
+	}
 	if a.library != "" && strings.HasPrefix(read(libraryFile+".done"), a.library+" ") {
 		a.library = ""
 	}
-	if bad != nil {
-		rows = append(rows, info("Check the settings", bad.Error()))
-	} else if a.news[0] != "" {
-		text := a.news[1]
-		if a.library != "" {
-			text = strings.TrimSpace(text + " The library updates when the music stops.")
-		}
-		rows = append(rows, info(a.news[0], text))
+	rows = []row{info(a.news[0], a.news[1])}
+	if a.library != "" {
+		rows = append(rows, info("Library", "Updates when the music stops"))
 	}
-	if a.found != nil {
-		rows = append(rows, a.found.changes()...)
+	switch a.again {
+	case "sync":
+		rows = append(rows, act("dosync", "Sync again", ""))
+	case "check":
+		rows = append(rows, act("docheck", "Check again", ""))
 	}
-	from, set := "", "Not set up yet"
-	if bad == nil {
-		from, set = "From "+s.Address+" by "+shown[s.Method], shown[s.Method]+", "+s.Address
+	return rows
+}
+
+func (a *app) last() string {
+	if last := read(a.file("last")); last != "" {
+		return last
 	}
-	last := read(a.file("last"))
-	if last == "" {
-		last = "Never"
+	return "Never"
+}
+
+// home is the first page. Its rows never change places: only their second lines do.
+func (a *app) home(s settings.Settings, bad error) []row {
+	sync, check := "From "+s.Address+" by "+shown[s.Method], "Shows what a sync would do"
+	set := shown[s.Method] + ", " + s.Address
+	switch {
+	case a.run != nil && a.run.what == "check":
+		check = a.run.brief()
+	case a.run != nil:
+		sync = a.run.brief()
+	case bad == settings.ErrNotSetUp:
+		sync, set = "Not set up yet", "Not set up yet"
+	case bad != nil:
+		sync, set = "The settings need fixing", "Need fixing"
+	case a.asking != nil:
+		sync = "Waiting for your answer"
 	}
-	return append(rows,
-		act("sync", "Sync now", from),
-		act("check", "Check for changes", "Shows what a sync would do"),
-		info("Last sync", last),
-		list("settings", "Settings", set))
+	press := a.next()
+	if a.asking != nil {
+		press = "" // the question again, not a new sync
+	}
+	return []row{
+		list("sync", press, "Sync now", sync),
+		list("check", a.next(), "Check for changes", check),
+		info("Last sync", a.last()),
+		list("settings", "", "Settings", set),
+	}
 }
 
 func settingsPage(s settings.Settings, bad error) []row {

@@ -61,6 +61,9 @@ func (p *plan) files() (int, string) {
 	return n, "songs"
 }
 
+// any is whether a sync would change anything.
+func (p *plan) any() bool { return p.add.all()+p.replace.all()+p.remove.all() > 0 }
+
 func (p *plan) changes() (rows []row) {
 	if p.add.all() > 0 {
 		rows = append(rows, info(p.add.String()+" to add", ""))
@@ -147,9 +150,24 @@ func (r *run) rows() []row {
 	return append(rows, act("halt", "Stop sync", "Songs already copied are kept"))
 }
 
+// brief is the run in one line, for the first page.
+func (r *run) brief() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	switch {
+	case r.stopped:
+		return "Stopping"
+	case !r.copying:
+		return r.phase
+	}
+	n, files := r.plan.files()
+	return fmt.Sprintf("%d of %d %s", min(r.done, n), n, files)
+}
+
 // start begins a check or a sync. a.mu is held.
 func (a *app) start(what string, s settings.Settings, allow int) {
-	a.asking, a.found, a.news, a.library = nil, nil, [2]string{}, ""
+	a.asking, a.found, a.news, a.again, a.library = nil, nil, [2]string{}, "", ""
+	a.turn++
 	r := &run{what: what, s: s, ended: make(chan bool), phase: "Connecting"}
 	a.run = r
 	a.hold(true)
@@ -327,6 +345,13 @@ func (a *app) finish(r *run, how string, values []int64) {
 		}
 	}
 	a.news = [2]string{title, text}
+	if title == "Sync stopped" || title == "Check stopped" {
+		a.again = r.what
+	}
+	if last == "" && r.what == "sync" && how != "stopped" && a.asking == nil {
+		last, _, _ = strings.Cut(text, ". ") // why nothing was copied
+		last = strings.TrimSuffix(last, ".")
+	}
 	if last != "" {
 		_ = write(a.file("last"), time.Now().Format("2 Jan, 15:04: ")+last)
 	}

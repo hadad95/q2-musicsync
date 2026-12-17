@@ -1,6 +1,7 @@
 # Built programs
 /engine/out/
 /app/out/
+/out/
 
 # Earlier rclone trials: downloads and binaries
 /rclone-test/

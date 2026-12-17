@@ -1,0 +1,186 @@
+# Music Sync
+
+A card app for [Q2 Pod](https://github.com/DiamondBond/q2-pod) on the Shanling Q2. Press **Sync now** and a folder on the
+card becomes an exact copy of your music folder, over Wi-Fi.
+
+- **One way.** Your music folder is only ever read. The card is changed to match it.
+- **Only what changed.** After the first sync, only new and changed songs are copied, and songs you removed are removed.
+- **Your choice of server.** It reads from WebDAV, SMB (Windows and NAS shares) or SFTP. There is nothing of ours to
+  install on the computer.
+- **Light.** The Q2 has 128 MB of memory. In tests the part that copies used 23 MB at most, only while syncing, and
+  music kept playing.
+
+The copying is done by [rclone](https://rclone.org), built into the app as a library. You don't need rclone on your
+computer, though it's an easy way to share a folder if you have no server yet.
+
+## Install
+
+There is no release yet, so [build it](#build) first. Then:
+
+1. Unzip `musicsync.zip` to the top of the card. It adds the folder `.musicsync`.
+2. On the Q2, open **Library → Apps → Music Sync** once. It writes `.musicsync/settings.ini`.
+3. [Share your music folder](#share-your-music), if it isn't shared already.
+4. Connect the Q2 by USB, or put the card in a reader, and [fill in `settings.ini`](#settings).
+
+## Share your music
+
+Any server that speaks one of these will do: a NAS, a home server, or your own computer. If you can, give the Q2 a login
+that may only read.
+
+| | Good for | Encrypted |
+|---|---|---|
+| **WebDAV** | The fastest in our tests. Only `http://`, not `https://`. | No |
+| **SMB** | Windows sharing, macOS File Sharing, Samba, most NAS boxes | If the server asks for it |
+| **SFTP** | Any computer with an SSH server. Needs a password: keys aren't supported. | Yes |
+
+Use these on your home network, and don't open them to the internet.
+
+### With rclone
+
+If you have no server yet, [rclone](https://rclone.org/downloads/) can share a folder with one command. Choose a password
+that you use for nothing else, and leave the window open while you sync.
+
+WebDAV, on Linux or macOS:
+
+```sh
+rclone serve webdav ~/Music --addr :8080 --user q2 --pass PASSWORD --read-only --dir-cache-time 0s
+```
+
+WebDAV, on Windows:
+
+```powershell
+.\rclone.exe serve webdav "C:\Users\You\Music" --addr :8080 --user q2 --pass PASSWORD --read-only --dir-cache-time 0s
+```
+
+SFTP:
+
+```sh
+rclone serve sftp ~/Music --addr :2022 --user q2 --pass PASSWORD --read-only --dir-cache-time 0s
+```
+
+- Keep `--dir-cache-time 0s`. Without it rclone remembers its list of files for 5 minutes, and a sync misses what you
+  changed meanwhile.
+- If the firewall asks, allow rclone on private networks.
+
+rclone can't serve SMB. Use your system's own file sharing for that. On Windows, sign in with the account's password: a
+PIN doesn't work.
+
+## Settings
+
+`.musicsync/settings.ini` has the computer's address, the folder on the card, and one section for the server you use.
+
+WebDAV, matching the rclone command above:
+
+```ini
+ADDRESS = 192.168.1.20
+CARD_FOLDER = Music Sync
+
+[webdav]
+PORT = 8080
+USER = q2
+PASSWORD = PASSWORD
+FOLDER =
+```
+
+SMB, for the folder `Albums` in a share called `Music`:
+
+```ini
+[smb]
+SHARE = Music
+USER = me
+PASSWORD = PASSWORD
+FOLDER = Albums
+```
+
+SFTP, for an SSH server:
+
+```ini
+[sftp]
+PORT = 22
+USER = me
+PASSWORD = PASSWORD
+FOLDER = /home/me/Music
+```
+
+| Setting | |
+|---|---|
+| `ADDRESS` | The computer's address on your network. Most routers can be set to keep it the same. |
+| `CARD_FOLDER` | The folder on the card that becomes the copy. `Music Sync` unless you change it. |
+| `PORT` | Leave it out for the usual one: WebDAV 8080, SMB 445, SFTP 22 |
+| `SHARE` | SMB only: the share's name |
+| `FOLDER` | A folder inside what the server shares. Leave it empty for all of it. |
+
+There can be only one section. If something is wrong, the app names the line.
+
+**The password is stored as plain text**, so anyone with the card can read it.
+
+## Use
+
+| Row | |
+|---|---|
+| **Sync now** | Compares both sides, then copies and removes. You can leave the page, and press it again to see the progress. |
+| **Check for changes** | Shows what a sync would do, and changes nothing |
+| **Last sync** | When it was, and what it did |
+| **Settings** | What `settings.ini` says |
+
+A sync keeps running while you use the Q2. Connecting USB storage stops it, and the next one carries on. Once the music
+stops, Q2 Pod updates its library by itself.
+
+Wi-Fi sets the speed. On our Q2 it was 1 to 3 MB/s, so 10 GB takes one to three hours. For a large library, copy the
+music into the card folder with a card reader first: the first sync then only compares, if the files kept their dates.
+
+## What keeps your music safe
+
+- Nothing outside the card folder is touched.
+- If the music folder is empty or can't be found, nothing is changed.
+- It asks before the first sync into a folder that already holds files, and before removing more than 20 files that are
+  also more than 10% of the folder.
+- It checks for free space before copying.
+- Songs are removed last, and only if every copy worked.
+- An interrupted copy never replaces a good song.
+
+Copies are checked by size, not by checksum. Songs are compared by size and date.
+
+## Limits
+
+- It syncs when you press the button, never by itself.
+- One server and one folder.
+- Hidden files and folders, `Thumbs.db` and `desktop.ini` are skipped. Empty folders aren't copied.
+- Over SFTP, it doesn't check that it's the same server as last time.
+
+## If something goes wrong
+
+The app says what happened and what to do. Details of the last check or sync are in `.musicsync/sync.log`, which never
+holds your password. It can hold your server's address and the names of songs, so look through it before you share it.
+
+## Build
+
+Needs [Go](https://go.dev/dl/) 1.27.5 or later, and `zip`. On Linux, or in WSL:
+
+```sh
+mkdir -p out/.musicsync
+for p in app:q2-musicsync engine:engine; do
+    f=out/.musicsync/${p#*:}
+    CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat \
+        go build -trimpath -ldflags='-s -w -buildid=' -o "$f" "./${p%:*}"
+    # the Q2 only runs programs marked nan2008, which Go doesn't do
+    printf '\024' | dd of="$f" bs=1 seek=37 conv=notrunc
+done
+cp app/run app/q2app out/.musicsync/
+(cd out && zip -r musicsync.zip .musicsync)
+```
+
+`go test ./...` runs the tests.
+
+| Folder | |
+|---|---|
+| `app` | The pages on the Q2. Runs while they're open or a sync runs. |
+| `engine` | rclone as a library. Runs only during a check or a sync. |
+| `settings` | Reads `settings.ini`, for both |
+
+The reasons behind it all, and the measurements, are in [PLAN.md](PLAN.md).
+
+## Thanks
+
+To [rclone](https://github.com/rclone/rclone) (MIT licence), which does the hard part, and to
+[Q2 Pod](https://github.com/DiamondBond/q2-pod).
