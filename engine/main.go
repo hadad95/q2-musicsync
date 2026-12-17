@@ -69,9 +69,9 @@ func (c *count) add(name string) {
 type plan struct {
 	add, replace, remove count
 	same                 int
-	bytes                int64       // to copy
-	room                 int64       // the card needs at most, as files are removed last
-	gone                 []fs.Object // the files to remove
+	bytes                int64    // to copy
+	room                 int64    // the card needs at most, as files are removed last
+	gone                 []string // card paths to remove after copying
 }
 
 func main() {
@@ -110,7 +110,7 @@ func main() {
 	say("checking")
 	checked := make(chan bool)
 	go watch(ctx, s, checked, func() { giveUp(errLost) }, "noanswer")
-	p, err := check(ctx, dst, src, root)
+	p, err := check(ctx, dst, src, root, what == "sync")
 	close(checked)
 	report("check")
 	switch {
@@ -279,8 +279,10 @@ func configure(s settings.Settings) context.Context {
 	ci := fs.GetConfig(ctx)
 	ci.LogLevel = fs.LogLevelError
 	ci.Transfers, ci.Checkers, ci.BufferSize, ci.MultiThreadStreams, ci.UseMmap = 1, 1, 0, 0, true
+	ci.MaxBacklog = 32                   // keep the next few files ready for the one transfer
+	accounting.MaxCompletedTransfers = 0 // progress only needs totals and the current file
 	if s.Method == "smb" {
-		ci.BufferSize = 2 * fs.Mebi // SMB waits for the computer after every piece: ask for larger ones
+		ci.BufferSize = fs.Mebi // one buffer keeps SMB reads large
 	}
 	ci.FixCase = true
 	ci.LowLevelRetries = 3
@@ -297,7 +299,7 @@ func configure(s settings.Settings) context.Context {
 }
 
 // check lists both sides and counts what a sync would do, changing nothing.
-func check(ctx context.Context, dst, src fs.Fs, root string) (p plan, err error) {
+func check(ctx context.Context, dst, src fs.Fs, root string, keepGone bool) (p plan, err error) {
 	ctx, ci := fs.AddConfig(accounting.WithStatsGroup(ctx, "check"))
 	ci.DryRun = true
 	ci.LogLevel = fs.LogLevelError
@@ -327,40 +329,47 @@ func check(ctx context.Context, dst, src fs.Fs, root string) (p plan, err error)
 			p.room += max(0, size(from)-size(to))
 			largest = max(largest, size(from))
 		case operations.MissingOnSrc:
-			if o, ok := to.(fs.Object); ok {
-				p.gone = append(p.gone, o)
-				if !leftover(o) {
-					p.remove.add(to.Remote())
-				}
+			name := to.Remote()
+			if keepGone {
+				p.gone = append(p.gone, name)
+			}
+			if !leftover(name) {
+				p.remove.add(name)
 			}
 		case operations.Match:
 			p.same++
 		}
 	})
-	err = sync.Sync(ctx, dst, src, false)
+	// With a logger CopyDir also reports files only on the card. Sync would
+	// keep a second list of them for its own deletion pass, even in a dry run.
+	err = sync.CopyDir(ctx, dst, src, false)
 	p.room += largest
 	return p, err
 }
 
 // leftover is whether a file is an unfinished copy, left by a sync that was cut off. They are removed without being counted.
-func leftover(o fs.Object) bool { return strings.HasSuffix(o.Remote(), ".partial") }
+func leftover(name string) bool { return strings.HasSuffix(name, ".partial") }
 
 // clean removes files, then the folders that are empty without them.
-func clean(ctx context.Context, dst fs.Fs, gone []fs.Object) (removed int, err error) {
+func clean(ctx context.Context, dst fs.Fs, gone []string) (removed int, err error) {
 	folders := map[string]bool{}
-	for _, o := range gone {
+	for _, name := range gone {
 		if ctx.Err() != nil {
 			return removed, ctx.Err()
 		}
-		if e := o.Remove(ctx); e != nil {
-			log.Print("can't remove ", o.Remote(), ": ", e)
+		o, e := dst.NewObject(ctx, name)
+		if e == nil {
+			e = o.Remove(ctx)
+		}
+		if e != nil {
+			log.Print("can't remove ", name, ": ", e)
 			err = e
 			continue
 		}
-		if !leftover(o) {
+		if !leftover(name) {
 			removed++
 		}
-		folders[path.Dir(o.Remote())] = true
+		folders[path.Dir(name)] = true
 	}
 	for dir := range folders {
 		// a folder that still holds something refuses, and so do the ones above it

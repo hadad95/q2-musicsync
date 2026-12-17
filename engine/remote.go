@@ -20,8 +20,8 @@ func remote(s settings.Settings) string {
 	case "webdav":
 		return ":webdav,vendor=rclone,url=" + q("http://"+s.Address+":"+s.Port) + login + ":" + s.Folder
 	case "sftp":
-		// aes128-ctr costs the Q2's processor about half of what the default does
-		return ":sftp,shell_type=none,disable_hashcheck=true,ciphers=" + q("aes128-ctr aes256-ctr aes128-gcm@openssh.com chacha20-poly1305@openssh.com") +
+		// Keep four 32 KiB reads in flight. aes128-ctr costs the Q2's processor about half of what the default does.
+		return ":sftp,shell_type=none,disable_hashcheck=true,concurrency=4,ciphers=" + q("aes128-ctr aes256-ctr aes128-gcm@openssh.com chacha20-poly1305@openssh.com") +
 			",host=" + q(s.Address) + ",port=" + s.Port + login + ":" + s.Folder
 	}
 	return ":smb,host=" + q(s.Address) + ",port=" + s.Port + login + ":" + strings.Trim(s.Folder, "/")
