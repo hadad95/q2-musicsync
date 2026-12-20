@@ -181,6 +181,15 @@ func (a *app) start(what string, s settings.Settings, allow int) {
 	}()
 }
 
+// args is what the engine is started with.
+func (a *app) args(r *run, allow int) []string {
+	args := []string{r.what, "-allow", strconv.Itoa(allow)}
+	if read(a.file("synced")) != r.s.CardFolder {
+		args = append(args, "-first")
+	}
+	return append(args, a.file("settings.ini"), settings.Card)
+}
+
 // engine runs the engine, follows what it says and returns how it ended.
 func (a *app) engine(r *run, allow int) (how string, values []int64) {
 	for end := time.Now().Add(wifiWait); !online(); time.Sleep(500 * time.Millisecond) {
@@ -191,11 +200,7 @@ func (a *app) engine(r *run, allow int) (how string, values []int64) {
 			return "wifi", nil
 		}
 	}
-	args := []string{r.what, "-allow", strconv.Itoa(allow)}
-	if read(a.file("synced")) != r.s.CardFolder {
-		args = append(args, "-first")
-	}
-	cmd := exec.Command(a.file("engine"), append(args, a.file("settings.ini"), a.card)...)
+	cmd := exec.Command(a.file("engine"), a.args(r, allow)...)
 	sayings, err := cmd.StdoutPipe()
 	if err != nil {
 		return "broken", nil
@@ -323,7 +328,7 @@ func (a *app) finish(r *run, how string, values []int64) {
 		text, last, changed = "The card is full "+so+". Make room and sync again.", "card full "+so, copied > 0
 	case "errors":
 		what := "can't be copied or removed"
-		text = plural(int(max(value(2), 1)), "file") + " " + what + ". Details are in .musicsync/sync.log."
+		text = plural(int(max(value(2), 1)), "file") + " " + what + ". Details are in " + settings.OnCard(a.file("sync.log")) + "."
 		last, changed = "some files "+what, copied+value(1) > 0
 	case "wifi":
 		text = "Wi-Fi is off. Turn it on and try again."

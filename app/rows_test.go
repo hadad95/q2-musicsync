@@ -3,6 +3,8 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"musicsync/settings"
@@ -68,7 +70,7 @@ func TestPressWhileRunningShowsIt(t *testing.T) {
 	}
 	for _, what := range []string{"sync", "check"} {
 		under := &run{what: what, phase: "Connecting", ended: make(chan bool)}
-		a := &app{dir: dir, card: dir, turn: 7, run: under}
+		a := &app{dir: dir, turn: 7, run: under}
 		_, rows := a.answer("menu", "")
 		for _, r := range rows[:2] { // the running one's row opens its page, the other's only says what runs
 			message, _ := a.answer(r.uri, r.context)
@@ -83,6 +85,29 @@ func TestPressWhileRunningShowsIt(t *testing.T) {
 			if a.run != under || a.turn != 7 {
 				t.Fatalf("%s pressed during a %s started another", r.uri, what)
 			}
+		}
+	}
+}
+
+// Q2 Pod 2.0.6 moves the app's folder. The music stays where it is, so the engine gets the card, not the folder above
+// the app's, and what's shown names the folder the app is in.
+func TestEitherAppFolder(t *testing.T) {
+	for _, folder := range []string{".musicsync", ".q2/apps/musicsync"} {
+		a := &app{dir: "/mnt/mmc/" + folder}
+		want := []string{"sync", "-allow", "3", "-first", "/mnt/mmc/" + folder + "/settings.ini", "/mnt/mmc"}
+		if got := a.args(&run{what: "sync", s: settings.Settings{CardFolder: "Music Sync"}}, 3); !slices.Equal(got, want) {
+			t.Errorf("the engine is started with %q", got)
+		}
+		_, bad := settings.Read(a.file("settings.ini"))
+		rows := a.settingsPage(settings.Settings{}, bad)
+		for _, r := range rows {
+			if !strings.Contains(r.subtitle, " "+folder+"/settings.ini on the card") {
+				t.Errorf("in %s, the settings page says %q", folder, r.subtitle)
+			}
+		}
+		a.finish(&run{what: "sync"}, "errors", []int64{0, 0, 1})
+		if !strings.HasSuffix(a.news[1], " "+folder+"/sync.log.") {
+			t.Errorf("in %s, an error says %q", folder, a.news[1])
 		}
 	}
 }

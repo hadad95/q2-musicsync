@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installed as /mnt/mmc/.musicsync/run. Q2 Pod runs it when Music Sync's row is pressed.
+# In the app's card folder, .q2/apps/musicsync/ or .musicsync/. Q2 Pod runs it when Music Sync's row is pressed.
 # Unlike other card apps it runs from the card, not /tmp: /tmp is RAM, and the Q2 has little.
 # The app ends within 2 s of Q2 Pod's TERM and removes the pid file, so USB storage can take the card.
 pid=/tmp/q2-musicsync

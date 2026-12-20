@@ -16,7 +16,13 @@ type Settings struct {
 }
 
 // ErrNotSetUp is a file whose address is still empty, as Template leaves it.
-var ErrNotSetUp = errors.New("Not set up yet. Edit .musicsync/settings.ini on the card.")
+var ErrNotSetUp = errors.New("Not set up yet.")
+
+// Card is the Q2's card. The app's folder is .q2/apps/musicsync on it, or .musicsync before Q2 Pod 2.0.6.
+const Card = "/mnt/mmc"
+
+// OnCard is a file's path as a computer shows the card.
+func OnCard(file string) string { return strings.TrimPrefix(file, Card+"/") }
 
 // Template is the file a first run writes.
 const Template = `ADDRESS =
@@ -53,7 +59,7 @@ var usualPort = map[string]string{"smb": "445", "webdav": "8080", "sftp": "22"}
 func Read(file string) (Settings, error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
-		return Settings{}, fmt.Errorf("Can't read .musicsync/settings.ini on the card.")
+		return Settings{}, fmt.Errorf("Can't read %s on the card.", OnCard(file))
 	}
 	// what each section may hold; "" is the part above the first one
 	login := func() map[string]string {
@@ -109,7 +115,7 @@ func Read(file string) (Settings, error) {
 	s := Settings{Method: section, Address: top["address"], CardFolder: top["card_folder"]}
 	switch {
 	case s.Address == "":
-		return s, ErrNotSetUp
+		return s, fmt.Errorf("%w Edit %s on the card.", ErrNotSetUp, OnCard(file))
 	case s.Method == "":
 		return s, fmt.Errorf("settings.ini: a section is missing: [webdav], [smb] or [sftp].")
 	}

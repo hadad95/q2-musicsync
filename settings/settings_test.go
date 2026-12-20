@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,7 +17,7 @@ func read(t *testing.T, text string) (Settings, error) {
 }
 
 func TestRead(t *testing.T) {
-	if _, err := read(t, Template); err != ErrNotSetUp {
+	if _, err := read(t, Template); !errors.Is(err, ErrNotSetUp) {
 		t.Errorf("template: %v", err)
 	}
 	const top = "\xef\xbb\xbfaddress = 10.0.0.2\r\n"
@@ -56,6 +57,15 @@ func TestMistakes(t *testing.T) {
 	} {
 		if _, err := read(t, text); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v", text, err)
+		}
+	}
+}
+
+// What's shown names the folder the app is in.
+func TestOnCard(t *testing.T) {
+	for _, file := range []string{".musicsync/settings.ini", ".q2/apps/musicsync/settings.ini"} {
+		if got := OnCard("/mnt/mmc/" + file); got != file {
+			t.Errorf("%s is shown as %s", file, got)
 		}
 	}
 }

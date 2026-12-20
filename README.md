@@ -16,7 +16,7 @@ computer, though it's an easy way to share a folder if you have no server yet.
 ## Install
 
 1. On the Q2, install **Music Sync** from **Library → App Store**.
-2. Open **Library → Apps → Music Sync** once. It writes `.musicsync/settings.ini` on the card.
+2. Open **Library → Apps → Music Sync** once. It writes `settings.ini` in its [folder on the card](#settings).
 3. [Share your music folder](#share-your-music), if it isn't shared already.
 4. Connect the Q2 by USB, or put the card in a reader, and [fill in `settings.ini`](#settings).
 
@@ -24,8 +24,11 @@ The App Store updates it too, and your settings stay as they are. **Remove** del
 
 To install it without the App Store, download `musicsync.zip` from the
 [latest release](https://github.com/hadad95/q2-musicsync/releases/latest) and unzip it to the top of the card. To update,
-unzip the new version over the old one. The other zips there, such as `webdav-only-musicsync.zip`, hold a single method
-each and use a little less memory. If you're not sure, take `musicsync.zip`, which has all three and is the App Store's.
+copy what's in the new `.musicsync` folder over what's in the old one. If the card has `.q2/apps/musicsync`, that's the
+old one: Q2 Pod ignores a new `.musicsync` folder beside it.
+
+The other zips there, such as `webdav-only-musicsync.zip`, hold a single method each and use a little less memory. If
+you're not sure, take `musicsync.zip`, which has all three and is the App Store's.
 
 ## Share your music
 
@@ -57,7 +60,8 @@ changed meanwhile.
 
 ## Settings
 
-`.musicsync/settings.ini` has the computer's address, the folder on the card, and one section for the server you use.
+The app's folder on the card is `.q2/apps/musicsync`, or `.musicsync` before Q2 Pod 2.0.6, which moves it there. Both are
+hidden. `settings.ini` in it has the computer's address, the folder on the card, and one section for the server you use.
 
 WebDAV, matching the rclone command above:
 
@@ -144,8 +148,9 @@ Copies are checked by size, not by checksum. Songs are compared by size and date
 
 ## If something goes wrong
 
-The app says what happened and what to do. Details of the last check or sync are in `.musicsync/sync.log`, which never
-holds your password. It can hold your server's address and the names of songs, so look through it before you share it.
+The app says what happened and what to do. Details of the last check or sync are in `sync.log`, in the
+[app's folder](#settings). It never holds your password, but it can hold your server's address and the names of songs,
+so look through it before you share it.
 
 ## Build
 

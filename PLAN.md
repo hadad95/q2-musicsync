@@ -2,7 +2,7 @@
 
 Press **Sync now** on the Q2 and its card gets an exact copy of your music folder, over Wi-Fi. It uses [rclone](https://rclone.org) (MIT licence) for the copying.
 
-Repo `q2-musicsync`, app id `musicsync`, card folder `.musicsync/`, binary `q2-musicsync`, shown on screen as **Music Sync**.
+Repo `q2-musicsync`, app id `musicsync`, card folder `.musicsync/` (Q2 Pod 2.0.6 moves it to `.q2/apps/musicsync/`), binary `q2-musicsync`, shown on screen as **Music Sync**.
 
 ## Goals
 
@@ -187,7 +187,7 @@ A message says what is wrong, then what to do. No codes, no "something went wron
 
 | Cause | Text |
 |---|---|
-| No settings yet | `Not set up yet. Edit .musicsync/settings.ini on the card.` |
+| No settings yet | `Not set up yet. Edit .q2/apps/musicsync/settings.ini on the card.` |
 | A bad line in the file | `settings.ini, line 5: PORT must be a number from 1 to 65535.` |
 | No Wi-Fi | `Wi-Fi is off. Turn it on and try again.` |
 | No answer | `192.168.1.20 doesn't answer. Check that the computer is on and sharing.` |
@@ -196,7 +196,7 @@ A message says what is wrong, then what to do. No codes, no "something went wron
 | Card full | `The card needs 2.1 GB more free space. Nothing was changed.` |
 | Connection lost | `Connection lost after 34 of 120 songs. Sync again to continue.` |
 
-Details for bug reports go in `.musicsync/sync.log`, which is replaced at each sync. It never holds the password.
+Details for bug reports go in `sync.log` in the app's folder, which is replaced at each sync. It never holds the password.
 
 ### FAT cards
 

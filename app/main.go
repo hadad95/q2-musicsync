@@ -6,6 +6,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -29,7 +30,7 @@ const (
 )
 
 type app struct {
-	dir, card string
+	dir string
 
 	mu      sync.Mutex
 	used    time.Time
@@ -47,7 +48,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "use: q2-musicsync APPFOLDER")
 		os.Exit(2)
 	}
-	a := &app{dir: os.Args[1], card: filepath.Dir(os.Args[1]), used: time.Now(), turn: time.Now().UnixMilli()}
+	a := &app{dir: os.Args[1], used: time.Now(), turn: time.Now().UnixMilli()}
 	if _, err := os.Stat(a.file("settings.ini")); os.IsNotExist(err) {
 		_ = write(a.file("settings.ini"), settings.Template)
 	}
@@ -194,7 +195,7 @@ func (a *app) answer(op, arg string) (message string, rows []row) {
 		}
 		return "", nil
 	case "settings":
-		return "", settingsPage(s, bad)
+		return "", a.settingsPage(s, bad)
 	}
 	return "refresh", a.home(s, bad)
 }
@@ -252,7 +253,7 @@ func (a *app) home(s settings.Settings, bad error) []row {
 		check = a.run.brief()
 	case a.run != nil:
 		sync = a.run.brief()
-	case bad == settings.ErrNotSetUp:
+	case errors.Is(bad, settings.ErrNotSetUp):
 		sync, set = "Not set up yet", "Not set up yet"
 	case bad != nil:
 		sync, set = "The settings need fixing", "Need fixing"
@@ -279,14 +280,14 @@ func (a *app) home(s settings.Settings, bad error) []row {
 	}
 }
 
-func settingsPage(s settings.Settings, bad error) []row {
+func (a *app) settingsPage(s settings.Settings, bad error) []row {
 	or := func(v, none string) string {
 		if v == "" {
 			return none
 		}
 		return v
 	}
-	rows := []row{info("To change these", "Edit .musicsync/settings.ini on the card")}
+	rows := []row{info("To change these", "Edit "+settings.OnCard(a.file("settings.ini"))+" on the card")}
 	if bad != nil {
 		return append(rows, info("Check the settings", bad.Error()))
 	}
